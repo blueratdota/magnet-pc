@@ -19,6 +19,7 @@ namespace MagnetPC
         private SettingsForm _settingsForm;
         private ToolStripMenuItem _pauseItem;
         private ToolStripMenuItem _startupItem;
+        private ToolStripMenuItem _disableWinArrowItem;
         private bool _cleanedUp;
 
         public TrayApplicationContext()
@@ -35,6 +36,7 @@ namespace MagnetPC
             _windowManager = new WindowManager();
             _hookManager = new KeyboardHookManager(SynchronizationContext.Current);
             _hookManager.UpdateBindings(_config.Shortcuts);
+            _hookManager.BlockWindowsArrowSnap = _config.DisableWinArrowSnap;
             _hookManager.HotkeyTriggered += OnHotkeyTriggered;
 
             _menu = new ContextMenuStrip();
@@ -113,6 +115,11 @@ namespace MagnetPC
             _startupItem.Click += OnToggleStartup;
             _menu.Items.Add(_startupItem);
 
+            _disableWinArrowItem = new ToolStripMenuItem("Disable Win+Arrow Snap");
+            _disableWinArrowItem.Checked = _config.DisableWinArrowSnap;
+            _disableWinArrowItem.Click += OnToggleDisableWinArrowSnap;
+            _menu.Items.Add(_disableWinArrowItem);
+
             _menu.Items.Add(new ToolStripSeparator());
 
             ToolStripMenuItem settingsItem = new ToolStripMenuItem("Settings...");
@@ -163,6 +170,17 @@ namespace MagnetPC
             }
         }
 
+        private void OnToggleDisableWinArrowSnap(object sender, EventArgs e)
+        {
+            _config.DisableWinArrowSnap = !_config.DisableWinArrowSnap;
+            _hookManager.BlockWindowsArrowSnap = _config.DisableWinArrowSnap;
+            ConfigManager.Save(_config);
+            if (_disableWinArrowItem != null)
+            {
+                _disableWinArrowItem.Checked = _config.DisableWinArrowSnap;
+            }
+        }
+
         private void OnTrayDoubleClick(object sender, EventArgs e)
         {
             OpenSettings();
@@ -205,6 +223,7 @@ namespace MagnetPC
             _config = newConfig;
             ConfigManager.Save(_config);
             _hookManager.UpdateBindings(_config.Shortcuts);
+            _hookManager.BlockWindowsArrowSnap = _config.DisableWinArrowSnap;
             SetPaused(!shortcutsEnabled);
 
             try

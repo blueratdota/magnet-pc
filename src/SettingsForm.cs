@@ -13,6 +13,7 @@ namespace MagnetPC
         private AppConfig _workingConfig;
         private CheckBox _startupCheck;
         private CheckBox _enabledCheck;
+        private CheckBox _disableWinArrowCheck;
         private NumericUpDown _gapNumeric;
         private ListView _listView;
         private Button _addBtn;
@@ -52,29 +53,35 @@ namespace MagnetPC
         {
             Panel topPanel = new Panel();
             topPanel.Dock = DockStyle.Top;
-            topPanel.Height = 56;
+            topPanel.Height = 82;
             topPanel.Padding = new Padding(12, 12, 12, 8);
 
             _startupCheck = new CheckBox();
             _startupCheck.Text = "Start with Windows";
-            _startupCheck.Location = new Point(14, 18);
+            _startupCheck.Location = new Point(14, 14);
             _startupCheck.AutoSize = true;
             _startupCheck.Checked = startupEnabled;
 
             _enabledCheck = new CheckBox();
             _enabledCheck.Text = "Enable Global Shortcuts";
-            _enabledCheck.Location = new Point(176, 18);
+            _enabledCheck.Location = new Point(176, 14);
             _enabledCheck.AutoSize = true;
             _enabledCheck.Checked = shortcutsEnabled;
 
+            _disableWinArrowCheck = new CheckBox();
+            _disableWinArrowCheck.Text = "Disable default Win + Arrow snap";
+            _disableWinArrowCheck.Location = new Point(14, 44);
+            _disableWinArrowCheck.AutoSize = true;
+            _disableWinArrowCheck.Checked = _workingConfig.DisableWinArrowSnap;
+
             Label gapLabel = new Label();
             gapLabel.Text = "Window Gap (px):";
-            gapLabel.Location = new Point(540, 20);
+            gapLabel.Location = new Point(540, 16);
             gapLabel.AutoSize = true;
             gapLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
             _gapNumeric = new NumericUpDown();
-            _gapNumeric.Location = new Point(662, 16);
+            _gapNumeric.Location = new Point(662, 12);
             _gapNumeric.Size = new Size(76, 23);
             _gapNumeric.Minimum = 0;
             _gapNumeric.Maximum = 48;
@@ -83,6 +90,7 @@ namespace MagnetPC
 
             topPanel.Controls.Add(_startupCheck);
             topPanel.Controls.Add(_enabledCheck);
+            topPanel.Controls.Add(_disableWinArrowCheck);
             topPanel.Controls.Add(gapLabel);
             topPanel.Controls.Add(_gapNumeric);
 
@@ -316,6 +324,7 @@ namespace MagnetPC
             {
                 _workingConfig = ConfigManager.CreateDefaultConfig();
                 _gapNumeric.Value = _workingConfig.WindowGap;
+                _disableWinArrowCheck.Checked = _workingConfig.DisableWinArrowSnap;
                 PopulateListView();
             }
         }
@@ -330,6 +339,7 @@ namespace MagnetPC
             }
 
             _workingConfig.WindowGap = (int)_gapNumeric.Value;
+            _workingConfig.DisableWinArrowSnap = _disableWinArrowCheck.Checked;
 
             if (_onSave != null)
             {

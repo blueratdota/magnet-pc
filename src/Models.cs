@@ -99,18 +99,29 @@ namespace MagnetPC
         public int WindowGap { get; set; }
 
         [DataMember]
+        public bool DisableWinArrowSnap { get; set; }
+
+        [DataMember]
         public List<ShortcutBinding> Shortcuts { get; set; }
 
         public AppConfig()
         {
             WindowGap = 0;
+            DisableWinArrowSnap = true;
             Shortcuts = new List<ShortcutBinding>();
+        }
+
+        [OnDeserializing]
+        private void OnDeserializing(StreamingContext context)
+        {
+            DisableWinArrowSnap = true;
         }
 
         public AppConfig Clone()
         {
             AppConfig copy = new AppConfig();
             copy.WindowGap = WindowGap;
+            copy.DisableWinArrowSnap = DisableWinArrowSnap;
             copy.Shortcuts = new List<ShortcutBinding>();
             if (Shortcuts != null)
             {
@@ -138,6 +149,7 @@ namespace MagnetPC
         {
             AppConfig cfg = new AppConfig();
             cfg.WindowGap = 0;
+            cfg.DisableWinArrowSnap = true;
 
             HotkeyModifiers winAlt = HotkeyModifiers.Win | HotkeyModifiers.Alt;
             HotkeyModifiers winAltShift = HotkeyModifiers.Win | HotkeyModifiers.Alt | HotkeyModifiers.Shift;

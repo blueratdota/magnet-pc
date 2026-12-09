@@ -245,6 +245,42 @@ namespace MagnetPC
                 targetVisible.Bottom + padBottom);
         }
 
+        public static void ComputeEffectiveFrameInsets(
+            NativeMethods.RECT winRect,
+            NativeMethods.RECT dwmRect,
+            bool hasClientRect,
+            NativeMethods.RECT clientScreenRect,
+            out int padLeft,
+            out int padTop,
+            out int padRight,
+            out int padBottom)
+        {
+            int dwmLeft = ConfigManager.ClampInt(dwmRect.Left - winRect.Left, 0, 32);
+            int dwmTop = ConfigManager.ClampInt(dwmRect.Top - winRect.Top, 0, 32);
+            int dwmRight = ConfigManager.ClampInt(winRect.Right - dwmRect.Right, 0, 32);
+            int dwmBottom = ConfigManager.ClampInt(winRect.Bottom - dwmRect.Bottom, 0, 32);
+
+            padLeft = ResolveOuterSideInset(dwmLeft, hasClientRect, clientScreenRect.Left - winRect.Left);
+            padRight = ResolveOuterSideInset(dwmRight, hasClientRect, winRect.Right - clientScreenRect.Right);
+            padBottom = ResolveOuterSideInset(dwmBottom, hasClientRect, winRect.Bottom - clientScreenRect.Bottom);
+            padTop = dwmTop > 0 ? ConfigManager.ClampInt(dwmTop + 1, 0, 32) : 0;
+        }
+
+        private static int ResolveOuterSideInset(int dwmSide, bool hasClientRect, int clientSide)
+        {
+            if (dwmSide <= 0)
+            {
+                return 0;
+            }
+
+            if (hasClientRect && clientSide > dwmSide && (clientSide - dwmSide) <= 2)
+            {
+                return ConfigManager.ClampInt(clientSide, 0, 32);
+            }
+
+            return ConfigManager.ClampInt(dwmSide + 1, 0, 32);
+        }
+
         private static double ClampDouble(double val, double min, double max)
         {
             if (val < min) return min;

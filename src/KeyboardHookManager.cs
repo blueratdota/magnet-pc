@@ -17,6 +17,7 @@ namespace MagnetPC
 
         private IntPtr _hookId = IntPtr.Zero;
         private volatile bool _paused;
+        private volatile bool _blockWindowsArrowSnap;
         private Action<HotkeyModifiers, int> _recordCallback;
         private bool _disposed;
 
@@ -26,6 +27,12 @@ namespace MagnetPC
         {
             get { return _paused; }
             set { _paused = value; }
+        }
+
+        public bool BlockWindowsArrowSnap
+        {
+            get { return _blockWindowsArrowSnap; }
+            set { _blockWindowsArrowSnap = value; }
         }
 
         public KeyboardHookManager(SynchronizationContext syncContext)
@@ -96,6 +103,18 @@ namespace MagnetPC
             return (((ulong)(uint)mods) << 32) | (uint)vk;
         }
 
+        public static bool IsDefaultWinArrowSnap(HotkeyModifiers mods, int vk)
+        {
+            if (mods != HotkeyModifiers.Win)
+            {
+                return false;
+            }
+            return vk == NativeMethods.VK_LEFT ||
+                   vk == NativeMethods.VK_UP ||
+                   vk == NativeMethods.VK_RIGHT ||
+                   vk == NativeMethods.VK_DOWN;
+        }
+
         private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
             if (nCode >= 0)
@@ -154,12 +173,18 @@ namespace MagnetPC
                     if (!_paused)
                     {
                         ShortcutBinding matched = null;
+                        bool shouldBlockDefaultSnap = false;
                         ulong lookupKey = MakeBindingKey(mods, vk);
                         lock (_syncLock)
                         {
                             _bindings.TryGetValue(lookupKey, out matched);
                             if (matched != null)
                             {
+                                _suppressedKeys.Add(vk);
+                            }
+                            else if (_blockWindowsArrowSnap && IsDefaultWinArrowSnap(mods, vk))
+                            {
+                                shouldBlockDefaultSnap = true;
                                 _suppressedKeys.Add(vk);
                             }
                         }
@@ -180,6 +205,12 @@ namespace MagnetPC
                                     handler(fired);
                                 }
                             });
+                            return (IntPtr)1;
+                        }
+
+                        if (shouldBlockDefaultSnap)
+                        {
+                            SendMenuMaskKey();
                             return (IntPtr)1;
                         }
                     }

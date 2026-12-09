@@ -19,9 +19,12 @@ namespace MagnetPC.Tests
             TestDwmCompensation();
             TestInputStructSize();
             TestDefaultConfigAndRoundTrip();
+            TestLegacyConfigDefaultsDisableWinArrowSnap();
+            TestDefaultWinArrowSnapDetection();
             TestHotkeyFormatting();
             TestHorizontalEdgeDetection();
             TestHorizontalSnapStepping();
+            TestEffectiveFrameInsets();
 
             Console.WriteLine();
             Console.WriteLine(string.Format("Summary: {0} passed, {1} failed", _passed, _failed));
@@ -139,6 +142,7 @@ namespace MagnetPC.Tests
         {
             AppConfig defaults = ConfigManager.CreateDefaultConfig();
             AssertTrue("Default Shortcut Count == 18", defaults.Shortcuts.Count == 18, "count=" + defaults.Shortcuts.Count);
+            AssertTrue("Default DisableWinArrowSnap == true", defaults.DisableWinArrowSnap, "expected true");
 
             HashSet<string> keys = new HashSet<string>();
             bool hasDuplicates = false;
@@ -157,10 +161,12 @@ namespace MagnetPC.Tests
             try
             {
                 defaults.WindowGap = 12;
+                defaults.DisableWinArrowSnap = false;
                 ConfigManager.Save(defaults, tempPath);
                 AppConfig reloaded = ConfigManager.Load(tempPath);
 
                 AssertTrue("RoundTrip WindowGap == 12", reloaded.WindowGap == 12, "gap=" + reloaded.WindowGap);
+                AssertTrue("RoundTrip DisableWinArrowSnap == false", !reloaded.DisableWinArrowSnap, "expected false");
                 AssertTrue("RoundTrip Count == 18", reloaded.Shortcuts.Count == 18, "count=" + reloaded.Shortcuts.Count);
                 AssertTrue("RoundTrip First Id", reloaded.Shortcuts[0].Id == "left-half", "id=" + reloaded.Shortcuts[0].Id);
             }
@@ -171,6 +177,42 @@ namespace MagnetPC.Tests
                     File.Delete(tempPath);
                 }
             }
+        }
+
+        private static void TestLegacyConfigDefaultsDisableWinArrowSnap()
+        {
+            string tempPath = Path.Combine(Path.GetTempPath(), "magnetpc_legacy_" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                string legacyJson = "{\"WindowGap\":4,\"Shortcuts\":[{\"Id\":\"left-half\",\"Name\":\"Left Half\",\"Category\":\"Halves\",\"Action\":0,\"Modifiers\":9,\"KeyCode\":37,\"X\":0,\"Y\":0,\"Width\":0.5,\"Height\":1,\"Enabled\":true}]}";
+                File.WriteAllText(tempPath, legacyJson);
+                AppConfig loaded = ConfigManager.Load(tempPath);
+
+                AssertTrue("Legacy Config WindowGap == 4", loaded.WindowGap == 4, "gap=" + loaded.WindowGap);
+                AssertTrue("Legacy Config DisableWinArrowSnap == true", loaded.DisableWinArrowSnap, "expected true");
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+        }
+
+        private static void TestDefaultWinArrowSnapDetection()
+        {
+            AssertTrue("Win+Left detected", KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win, NativeMethods.VK_LEFT), "expected true");
+            AssertTrue("Win+Up detected", KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win, NativeMethods.VK_UP), "expected true");
+            AssertTrue("Win+Right detected", KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win, NativeMethods.VK_RIGHT), "expected true");
+            AssertTrue("Win+Down detected", KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win, NativeMethods.VK_DOWN), "expected true");
+
+            AssertTrue("Win+Alt+Left ignored", !KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win | HotkeyModifiers.Alt, NativeMethods.VK_LEFT), "expected false");
+            AssertTrue("Win+Ctrl+Left ignored", !KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win | HotkeyModifiers.Ctrl, NativeMethods.VK_LEFT), "expected false");
+            AssertTrue("Win+Shift+Right ignored", !KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win | HotkeyModifiers.Shift, NativeMethods.VK_RIGHT), "expected false");
+            AssertTrue("None+Left ignored", !KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.None, NativeMethods.VK_LEFT), "expected false");
+            AssertTrue("Win+D ignored", !KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win, (int)'D'), "expected false");
+            AssertTrue("Win+Enter ignored", !KeyboardHookManager.IsDefaultWinArrowSnap(HotkeyModifiers.Win, 0x0D), "expected false");
         }
 
         private static void TestHotkeyFormatting()
@@ -250,6 +292,55 @@ namespace MagnetPC.Tests
             HorizontalSnapPlan sRight = LayoutCalculator.ResolveHorizontalSnapStep(0, 1, HorizontalSnapEdge.RightHalf, true);
             AssertTrue("SingleMonitor LeftHalf -> Stop", sLeft.ShouldStop, "expected ShouldStop=true");
             AssertTrue("SingleMonitor RightHalf -> Stop", sRight.ShouldStop, "expected ShouldStop=true");
+        }
+
+        private static void TestEffectiveFrameInsets()
+        {
+            int l, t, r, b;
+
+            // Standard Win10 100% DPI window: DWM reports 7px, ClientRect inset is 8px
+            LayoutCalculator.ComputeEffectiveFrameInsets(
+                new NativeMethods.RECT(100, 100, 600, 500),
+                new NativeMethods.RECT(107, 100, 593, 493),
+                true,
+                new NativeMethods.RECT(108, 131, 592, 492),
+                out l, out t, out r, out b);
+            AssertTrue("Insets Standard Win10 100% DPI == (8,0,8,8)",
+                l == 8 && t == 0 && r == 8 && b == 8,
+                string.Format("got ({0},{1},{2},{3})", l, t, r, b));
+
+            // Custom-chrome window (Electron/Chromium/Terminal) where client fills entire window
+            LayoutCalculator.ComputeEffectiveFrameInsets(
+                new NativeMethods.RECT(0, 0, 1720, 1400),
+                new NativeMethods.RECT(7, 0, 1713, 1393),
+                true,
+                new NativeMethods.RECT(0, 0, 1720, 1400),
+                out l, out t, out r, out b);
+            AssertTrue("Insets Custom Chrome 100% DPI == (8,0,8,8)",
+                l == 8 && t == 0 && r == 8 && b == 8,
+                string.Format("got ({0},{1},{2},{3})", l, t, r, b));
+
+            // 200% DPI window: DWM reports 14px, ClientRect inset is 16px
+            LayoutCalculator.ComputeEffectiveFrameInsets(
+                new NativeMethods.RECT(0, 0, 1000, 800),
+                new NativeMethods.RECT(14, 0, 986, 786),
+                true,
+                new NativeMethods.RECT(16, 62, 984, 784),
+                out l, out t, out r, out b);
+            AssertTrue("Insets 200% DPI == (16,0,16,16)",
+                l == 16 && t == 0 && r == 16 && b == 16,
+                string.Format("got ({0},{1},{2},{3})", l, t, r, b));
+
+            // Truly borderless window
+            LayoutCalculator.ComputeEffectiveFrameInsets(
+                new NativeMethods.RECT(0, 0, 1000, 800),
+                new NativeMethods.RECT(0, 0, 1000, 800),
+                true,
+                new NativeMethods.RECT(0, 0, 1000, 800),
+                out l, out t, out r, out b);
+            AssertTrue("Insets Borderless == (0,0,0,0)",
+                l == 0 && t == 0 && r == 0 && b == 0,
+                string.Format("got ({0},{1},{2},{3})", l, t, r, b));
         }
     }
 }

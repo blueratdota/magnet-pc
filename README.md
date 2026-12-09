@@ -32,7 +32,8 @@ Once launched, **MagnetPC** runs quietly in your system tray and starts listenin
 
 - **Magnet-Style `Win + Alt` Workflow**: Snap windows into halves, quarters, thirds, two-thirds, maximize, center, or restore with familiar macOS Magnet keybindings.
 - **Cross-Screen Edge Pushing**: Repeatedly pressing `Win + Alt + Left` or `Win + Alt + Right` steps the window across halves and pushes it onto the next monitor, stopping cleanly at the outermost display.
-- **System Tray & Auto-Start**: Toggle **Pause Shortcuts**, **Start with Windows**, or trigger any layout directly from the tray menu.
+- **System Tray & Auto-Start**: Toggle **Pause Shortcuts**, **Start with Windows**, **Disable Win+Arrow Snap**, or trigger any layout directly from the tray menu.
+- **Suppress Default `Win + Arrow` Snap**: Automatically blocks Windows' built-in `Win + Left / Up / Right / Down` window snapping while MagnetPC is running (toggleable via the tray menu or **Settings...**; automatically restored when MagnetPC exits or shortcuts are paused).
 - **Customizable Layouts & Hotkey Recorder**: Open **Settings...** to record custom shortcuts, enable/disable bindings, adjust **Window Gap** (`0–48 px`), or add custom percentage ratios with a live visual preview.
 - **Per-Monitor V2 DPI & DWM Alignment**: Compensates for Windows invisible DWM drop-shadow borders and mixed-DPI displays so adjacent windows align flush.
 - **Tiny Single-File Binary**: Compiles to a standalone ~320 KB native Windows executable (`dist\MagnetPC.exe`) with zero external dependencies.
@@ -66,7 +67,7 @@ Once launched, **MagnetPC** runs quietly in your system tray and starts listenin
 
 Right-click the **MagnetPC** icon in the system tray (or double-click it) and select **Settings...** to:
 
-- Configure **Start with Windows** and **Enable Global Shortcuts**.
+- Configure **Start with Windows**, **Enable Global Shortcuts**, and **Disable default Win + Arrow snap**.
 - Set a uniform **Window Gap (px)** from `0` to `48`.
 - Rebind any shortcut using the built-in **Record Shortcut** capture button.
 - Create custom percentage-based window layouts with an interactive preview.

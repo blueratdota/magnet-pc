@@ -524,26 +524,62 @@ namespace MagnetPC
                 raw.Height,
                 NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
 
+            int newLeft;
+            int newTop;
+            int newRight;
+            int newBottom;
+            GetDwmFrameInsets(hwnd, out newLeft, out newTop, out newRight, out newBottom);
+            if (newLeft != padLeft || newTop != padTop || newRight != padRight || newBottom != padBottom)
+            {
+                NativeMethods.RECT refined = LayoutCalculator.ApplyDwmCompensation(
+                    targetVisible,
+                    newLeft,
+                    newTop,
+                    newRight,
+                    newBottom);
+
+                NativeMethods.SetWindowPos(
+                    hwnd,
+                    IntPtr.Zero,
+                    refined.Left,
+                    refined.Top,
+                    refined.Width,
+                    refined.Height,
+                    NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
+            }
+
             RecordLastSnappedRect(hwnd, GetVisibleRect(hwnd), monitorHandle, edge);
         }
 
         private static NativeMethods.RECT GetVisibleRect(IntPtr hwnd)
         {
+            NativeMethods.RECT winRect;
+            if (NativeMethods.GetWindowRect(hwnd, out winRect))
+            {
+                int padLeft;
+                int padTop;
+                int padRight;
+                int padBottom;
+                GetDwmFrameInsets(hwnd, out padLeft, out padTop, out padRight, out padBottom);
+
+                if (winRect.Width > padLeft + padRight && winRect.Height > padTop + padBottom)
+                {
+                    return new NativeMethods.RECT(
+                        winRect.Left + padLeft,
+                        winRect.Top + padTop,
+                        winRect.Right - padRight,
+                        winRect.Bottom - padBottom);
+                }
+                return winRect;
+            }
+
             NativeMethods.RECT dwmRect;
-            int hr = NativeMethods.DwmGetWindowAttribute(
+            NativeMethods.DwmGetWindowAttribute(
                 hwnd,
                 NativeMethods.DWMWA_EXTENDED_FRAME_BOUNDS,
                 out dwmRect,
                 Marshal.SizeOf(typeof(NativeMethods.RECT)));
-
-            if (hr == 0 && dwmRect.Width > 0 && dwmRect.Height > 0)
-            {
-                return dwmRect;
-            }
-
-            NativeMethods.RECT winRect;
-            NativeMethods.GetWindowRect(hwnd, out winRect);
-            return winRect;
+            return dwmRect;
         }
 
         private static void GetDwmFrameInsets(
@@ -576,10 +612,34 @@ namespace MagnetPC
                 return;
             }
 
-            left = ConfigManager.ClampInt(dwmRect.Left - winRect.Left, 0, 32);
-            top = ConfigManager.ClampInt(dwmRect.Top - winRect.Top, 0, 32);
-            right = ConfigManager.ClampInt(winRect.Right - dwmRect.Right, 0, 32);
-            bottom = ConfigManager.ClampInt(winRect.Bottom - dwmRect.Bottom, 0, 32);
+            bool hasClientRect = false;
+            NativeMethods.RECT clientScreenRect = new NativeMethods.RECT();
+            NativeMethods.RECT cr;
+            if (NativeMethods.GetClientRect(hwnd, out cr) && cr.Width > 0 && cr.Height > 0)
+            {
+                NativeMethods.POINT tl = new NativeMethods.POINT();
+                tl.X = cr.Left;
+                tl.Y = cr.Top;
+                NativeMethods.POINT br = new NativeMethods.POINT();
+                br.X = cr.Right;
+                br.Y = cr.Bottom;
+
+                if (NativeMethods.ClientToScreen(hwnd, ref tl) && NativeMethods.ClientToScreen(hwnd, ref br))
+                {
+                    clientScreenRect = new NativeMethods.RECT(tl.X, tl.Y, br.X, br.Y);
+                    hasClientRect = true;
+                }
+            }
+
+            LayoutCalculator.ComputeEffectiveFrameInsets(
+                winRect,
+                dwmRect,
+                hasClientRect,
+                clientScreenRect,
+                out left,
+                out top,
+                out right,
+                out bottom);
         }
 
         private static NativeMethods.RECT GetMonitorWorkArea(IntPtr hwnd)

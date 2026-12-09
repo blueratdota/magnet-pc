@@ -72,6 +72,7 @@ if ($Test) {
         (Join-Path $srcDir 'NativeMethods.cs'),
         (Join-Path $srcDir 'Models.cs'),
         (Join-Path $srcDir 'LayoutCalculator.cs'),
+        (Join-Path $srcDir 'KeyboardHookManager.cs'),
         (Join-Path $testDir 'LayoutCalculatorTests.cs')
     )
 
